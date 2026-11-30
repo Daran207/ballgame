@@ -1,0 +1,690 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#090d1c">
+<title>BALLGAME — Play with Friends</title>
+<!-- QR Code Generator & Firebase SDK (Compat v10 for simple single-file integration) -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<style>
+:root{--bg:#090d1c;--panel:#111a31;--panel2:#172340;--line:#263657;--text:#f4f7ff;--muted:#a8b5d2;--blue:#42c6ff;--purple:#9274ff;--pink:#ff5fa2;--green:#50e0ae;--red:#ff5c5c;--yellow:#ffd166}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(circle at 80% -10%,#243b70 0,transparent 34%),var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;min-height:100vh}
+button,input{font:inherit}button{cursor:pointer;border:0}
+.top{position:sticky;top:0;z-index:10;background:#090d1cef;backdrop-filter:blur(16px);border-bottom:1px solid var(--line)}
+.nav{max-width:1180px;margin:auto;padding:14px 22px;display:flex;align-items:center;justify-content:space-between;gap:15px}
+.logo{font-weight:1000;font-size:25px;letter-spacing:1.5px;background:linear-gradient(90deg,var(--blue),#b58cff);color:transparent;background-clip:text;cursor:pointer}
+.navright{display:flex;gap:9px;align-items:center}
+.pill,.btn{border:1px solid var(--line);background:var(--panel);color:var(--text);padding:10px 15px;border-radius:12px;transition:.15s}
+.btn.primary{background:linear-gradient(100deg,#258be8,#7958ec);border:0;font-weight:800}
+.btn.success{background:linear-gradient(100deg,#10b981,#059669);border:0;font-weight:800}
+.btn.danger{background:#dc2626;border:0;font-weight:800}
+.btn:hover,.pill:hover{filter:brightness(1.2)}
+main{max-width:1180px;margin:auto;padding:28px 22px 70px}
+.hero{border:1px solid #31466f;border-radius:26px;padding:clamp(24px,5vw,54px);background:linear-gradient(115deg,#142a4d 0%,#241c50 60%,#401d50 100%);position:relative;overflow:hidden}
+.hero:after{content:"🎮";position:absolute;right:5%;top:15%;font-size:clamp(90px,17vw,190px);opacity:.15;transform:rotate(-18deg)}
+.eyebrow{color:#8ddcff;font-weight:800;letter-spacing:2px;font-size:12px;text-transform:uppercase}
+.hero h1{font-size:clamp(38px,7vw,70px);line-height:1;margin:13px 0}
+.hero p{color:#d4def4;max-width:570px;line-height:1.7}
+.heroactions{display:flex;gap:10px;flex-wrap:wrap;margin-top:22px}
+.stats{display:flex;gap:22px;flex-wrap:wrap;margin-top:26px;color:#c1cce3;font-size:13px}
+.stats b{color:white;font-size:18px;display:block}
+.sectionhead{display:flex;align-items:end;justify-content:space-between;gap:15px;margin:34px 0 16px}
+.sectionhead h2{margin:0;font-size:24px}.sectionhead p{margin:5px 0 0;color:var(--muted);font-size:13px}
+.tools{display:flex;gap:10px;flex-wrap:wrap;margin:16px 0}
+.search{flex:1;min-width:200px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 15px;color:white;outline:none}.search:focus{border-color:var(--blue)}
+.filters{display:flex;gap:8px;flex-wrap:wrap}
+.filter{background:var(--panel);border:1px solid var(--line);color:var(--muted);padding:9px 13px;border-radius:999px;font-size:13px}
+.filter.active{background:#244b76;border-color:#42c6ff;color:white}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px}
+.game{background:linear-gradient(145deg,#172441,#10182b);border:1px solid var(--line);border-radius:17px;padding:15px;min-height:155px;display:flex;flex-direction:column;transition:.18s;cursor:pointer;position:relative}
+.game:hover{transform:translateY(-3px);border-color:#5988cb;box-shadow:0 12px 30px #0005}
+.game.playable{border-color:#42c6ff88;background:linear-gradient(145deg,#1a2f57,#111d36)}
+.badge-live{position:absolute;top:12px;right:12px;background:#10b981;color:#041f15;font-weight:900;font-size:10px;padding:3px 8px;border-radius:99px}
+.emoji{font-size:30px}.game h3{margin:10px 0 3px;font-size:15px}.game small{color:var(--muted);font-size:12px}.game .tag{margin-top:auto;padding-top:12px;color:#8edbff;font-size:11px}
+.empty{grid-column:1/-1;text-align:center;padding:35px;color:var(--muted);background:var(--panel);border-radius:16px}
+footer{border-top:1px solid var(--line);padding:24px;text-align:center;color:var(--muted);font-size:12px}
+
+/* Modal & Dialog */
+.modal{position:fixed;inset:0;background:#030611d9;display:none;place-items:center;padding:18px;z-index:30;overflow-y:auto}
+.modal.show{display:grid}
+.dialog{width:min(540px,100%);background:#121d36;border:1px solid #34486e;border-radius:22px;padding:23px;box-shadow:0 25px 80px #0009}
+.dialog h2{margin:8px 0}.dialog p{color:var(--muted);line-height:1.6}
+.close{float:right;background:#253453;color:white;border-radius:9px;padding:7px 11px}
+.field{width:100%;background:#091225;border:1px solid var(--line);border-radius:10px;padding:12px;color:white;margin:7px 0 13px;outline:none}
+.field:focus{border-color:var(--blue)}
+.notice{background:#1b2d4c;border:1px solid #36527c;padding:12px;border-radius:12px;color:#cbdaf5;font-size:13px;line-height:1.6;margin-top:14px}
+.status-dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;background:var(--yellow)}
+.status-dot.online{background:var(--green);box-shadow:0 0 8px var(--green)}
+
+/* TV HOST VIEW */
+.tv-screen{display:none;max-width:1180px;margin:20px auto;padding:20px}
+.tv-screen.active{display:block}
+.tv-layout{display:grid;grid-template-columns:320px 1fr;gap:20px;align-items:start}
+.qr-card{background:var(--panel);border:1px solid var(--line);border-radius:22px;padding:22px;text-align:center}
+.qr-box{background:white;padding:14px;border-radius:16px;display:inline-block;margin:12px 0}
+.room-code-big{font-size:42px;font-weight:1000;letter-spacing:6px;color:var(--blue);margin:6px 0}
+.stage-card{background:var(--panel);border:1px solid var(--line);border-radius:22px;padding:26px;min-height:480px;display:flex;flex-direction:column;justify-content:space-between}
+.players-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:12px;margin:18px 0}
+.player-chip{background:var(--panel2);border:1px solid var(--line);border-radius:14px;padding:12px;text-align:center;animation:pop .25s ease}
+@keyframes pop{from{transform:scale(.8);opacity:0}to{transform:scale(1);opacity:1}}
+
+/* Race Track on TV */
+.race-lane{background:#091225;border:1px solid var(--line);border-radius:14px;padding:10px 14px;margin-bottom:10px;position:relative}
+.race-header{display:flex;justify-content:space-between;font-size:13px;margin-bottom:6px;font-weight:700}
+.race-bar-bg{height:24px;background:#16233d;border-radius:99px;overflow:hidden;position:relative}
+.race-bar-fill{height:100%;background:linear-gradient(90deg,var(--blue),var(--purple));border-radius:99px;transition:width .1s linear;display:flex;align-items:center;justify-content:flex-end;padding-right:8px;font-size:14px}
+
+/* MOBILE CONTROLLER VIEW */
+.controller-screen{display:none;min-height:100vh;padding:18px;flex-direction:column;justify-content:space-between;max-width:500px;margin:auto}
+.controller-screen.active{display:flex}
+.tap-pad{flex:1;margin:16px 0;border-radius:28px;background:linear-gradient(145deg,#258be8,#7958ec);color:white;font-size:32px;font-weight:1000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;box-shadow:0 14px 40px #258be844;user-select:none;-webkit-tap-highlight-color:transparent;transition:transform .05s}
+.tap-pad:active{transform:scale(.96);filter:brightness(1.15)}
+.tap-pad.disabled{background:#1e293b;color:#64748b;box-shadow:none;pointer-events:none}
+
+@media(max-width:900px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}.tv-layout{grid-template-columns:1fr}}
+@media(max-width:620px){main{padding:18px 14px 50px}.nav{padding:12px 14px}.logo{font-size:21px}.navright .pill{display:none}.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.game{padding:12px;min-height:145px}.sectionhead{align-items:start;flex-direction:column}.hero:after{right:-15px;top:30%}}
+</style>
+</head>
+<body>
+
+<!-- TOP NAVBAR -->
+<header class="top" id="navbar">
+  <div class="nav">
+    <div class="logo" onclick="goHome()">⚡ BALLGAME</div>
+    <div class="navright">
+      <span class="pill" id="connStatus"><span class="status-dot" id="statusDot"></span><span id="statusText">โหมดออฟไลน์</span></span>
+      <button class="btn" onclick="openFirebaseSetup()">⚙️ ตั้งค่าออนไลน์</button>
+      <button class="btn primary" onclick="openJoin()">เข้าร่วมห้อง</button>
+    </div>
+  </div>
+</header>
+
+<!-- 1. LOBBY / GAME CATALOG VIEW -->
+<main id="lobbyView">
+  <section class="hero">
+    <div class="eyebrow">MULTIPLAYER PARTY GAMES · TV + PHONE</div>
+    <h1>PLAY TOGETHER.<br><span style="color:#76d8ff">HAVE FUN.</span></h1>
+    <p>เปิดหน้านี้บนทีวีหรือคอมพิวเตอร์ สแกน QR Code ด้วยมือถือเพื่อใช้เป็นจอยบังคับ แล้วสนุกไปด้วยกันบน BALLGAME</p>
+    <div class="heroactions">
+      <button class="btn primary" onclick="startHostSession(games.find(g=>g.playable))">📺 เปิดห้องบนจอนี้ (TV Host)</button>
+      <button class="btn" onclick="openJoin()">📱 เข้าร่วมด้วยรหัสห้อง</button>
+    </div>
+    <div class="stats">
+      <div><b>100</b>เกมในคลัง</div>
+      <div><b>2–8 คน</b>มือถือเป็นจอย</div>
+      <div><b>QR Code</b>สแกนเข้าเล่นทันที</div>
+    </div>
+  </section>
+
+  <section id="games">
+    <div class="sectionhead">
+      <div><h2>สำรวจเกมทั้งหมด</h2><p>เกมที่มีป้าย LIVE สามารถกดเปิดห้องและใช้มือถือสแกนเล่นข้ามเครื่องได้ทันที</p></div>
+      <span id="count" style="color:#8edbff;font-size:13px">100 เกม</span>
+    </div>
+    <div class="tools"><input id="search" class="search" placeholder="🔎 ค้นหาเกม..." oninput="render()"></div>
+    <div class="filters" id="filters"></div>
+    <div class="grid" id="grid" style="margin-top:16px"></div>
+  </section>
+</main>
+
+<!-- 2. TV HOST SCREEN VIEW -->
+<section class="tv-screen" id="tvView">
+  <div class="tv-layout">
+    <div class="qr-card">
+      <div class="eyebrow">สแกนเพื่อเข้าร่วมเกม</div>
+      <div class="qr-box" id="qrcode"></div>
+      <div style="font-size:12px;color:var(--muted)">หรือเข้าเว็บนี้บนมือถือแล้วกรอกรหัส</div>
+      <div class="room-code-big" id="tvRoomCode">----</div>
+      <div style="font-size:12px;color:#8edbff;word-break:break-all;margin-bottom:14px" id="joinUrlText"></div>
+      <button class="btn" style="width:100%" onclick="goHome()">← กลับหน้าเลือกเกม</button>
+    </div>
+
+    <div class="stage-card">
+      <div>
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
+          <div>
+            <div class="eyebrow" id="tvGameCategory">PARTY GAME</div>
+            <h2 style="margin:4px 0;font-size:28px" id="tvGameTitle">👆 Fastest Finger (นิ้วไว)</h2>
+          </div>
+          <div id="tvGameControls">
+            <button class="btn success" id="btnStartRound" onclick="hostStartCountdown()">▶ เริ่มเกมเลย!</button>
+          </div>
+        </div>
+        <hr style="border:0;border-top:1px solid var(--line);margin:16px 0">
+        <div id="tvStageContent"></div>
+      </div>
+
+      <div class="notice" id="tvHint">
+        💡 <b>วิธีเล่น:</b> ให้เพื่อนสแกน QR Code ด้านซ้ายด้วยกล้องมือถือ (หรือเปิดหน้าเว็บนี้บนมือถือแล้วกด "เข้าร่วมห้อง" กรอกรหัสห้องด้านบน)
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 3. MOBILE CONTROLLER VIEW -->
+<section class="controller-screen" id="controllerView">
+  <div style="display:flex;justify-content:space-between;align-items:center;background:var(--panel);padding:12px 16px;border-radius:16px;border:1px solid var(--line)">
+    <div>
+      <div style="font-size:11px;color:var(--muted)">ห้อง <b id="ctrlRoomLabel" style="color:var(--blue)">----</b></div>
+      <div style="font-weight:800;font-size:16px" id="ctrlPlayerLabel">ผู้เล่น</div>
+    </div>
+    <button class="btn" style="padding:6px 12px;font-size:12px" onclick="leaveRoom()">ออก</button>
+  </div>
+
+  <div id="ctrlGameInfo" style="text-align:center;margin-top:14px">
+    <div class="eyebrow" id="ctrlStatusBanner">รอหัวหน้าห้องกดเริ่มเกม...</div>
+    <h2 style="margin:6px 0" id="ctrlGameName">Fastest Finger</h2>
+  </div>
+
+  <button class="tap-pad disabled" id="tapPad" onpointerdown="handleTap(event)">
+    <span style="font-size:54px" id="tapEmoji">⏳</span>
+    <span id="tapText">รอเริ่มเกม</span>
+    <span style="font-size:15px;font-weight:500;opacity:.85" id="tapScore">คะแนน: 0</span>
+  </button>
+
+  <div style="text-align:center;color:var(--muted);font-size:12px">
+    ดูหน้าจอหลัก (TV) เพื่อติดตามอันดับแบบเรียลไทม์
+  </div>
+</section>
+
+<footer id="footer">© 2026 BALLGAME · PLAY WITH FRIENDS</footer>
+
+<!-- MODAL -->
+<div class="modal" id="modal" onclick="if(event.target===this)closeModal()">
+  <div class="dialog" id="dialog"></div>
+</div>
+
+<script>
+// ==================== 1. GAME CATALOG DATA ====================
+const groups=[
+["🎉 เกมปาร์ตี้",[
+["Fastest Finger","แข่งกดนิ้วไวใครถึงเส้นชัยก่อนชนะ","👆",true],["Quiz Challenge","ตอบคำถาม","❓",false],["Truth or Dare","จริงหรือกล้า","🎲",false],["Who Am I","ฉันคือใคร","🎭",false],["Guess the Picture","ทายภาพ","🖼️",false],["Guess the Sound","ทายเสียง","🔊",false],["Memory Battle","ประลองความจำ","🧠",false],["Color Match","จับคู่สี","🎨",false],["Word Battle","แข่งคำศัพท์","🔤",false],["Secret Agent","สายลับ","🕵️",false]]],
+["🤪 เกมสุดป่วน",[
+["Tug of War","ชักเย่อกดรัว","🪢",true],["Balloon Pop","แข่งเป่าลูกโป่งกดรัว","🎈",true],["Musical Chairs","เก้าอี้ดนตรี","🪑",false],["Bomb Pass","ส่งระเบิด","💣",false],["Don't Fall","อย่าตกสนาม","😵",false],["Chicken Run","ไก่ข้ามถนน","🐔",false],["Human Cannon","ปืนใหญ่คน","🎯",false],["Crazy Dance","เต้นตามจังหวะ","💃",false],["King of Hill","ยึดพื้นที่","👑",false],["Random Party","เกมสุ่มสุดป่วน","🎉",false]]],
+["🏎️ เกมแข่งรถ",[
+["Racing Battle","แข่งรถกดเร่งความเร็ว","🏎️",true],["Drift Master","แข่งดริฟต์","💨",false],["Kart Racing","แข่งรถโกคาร์ท","🏁",false],["Monster Truck","รถมอนสเตอร์","🚙",false],["Traffic Racer","ซิ่งฝ่ารถ","🚗",false],["Offroad Racing","แข่งรถทางวิบาก","🚜",false],["Bike Racing","แข่งมอเตอร์ไซค์","🏍️",false],["Formula Speed","แข่งรถสูตร","🏎️",false],["Highway Chase","ไล่ล่าบนทางหลวง","🚘",false],["Crazy Taxi","แท็กซี่สุดป่วน","🚕",false]]],
+["🥊 เกมต่อสู้",[
+["Battle Arena","ต่อสู้ในสนาม","🥊",false],["Boxing Champion","ชกมวย","🥊",false],["Sumo Battle","ซูโม่","🤼",false],["Sword Fight","ดาบต่อสู้","⚔️",false],["Ninja Battle","นินจาประลอง","🥷",false],["Tank Battle","รถถัง","🛡️",false],["Bomb Arena","วางระเบิด","💣",false],["Robot Fight","หุ่นยนต์ต่อสู้","🤖",false],["Wrestling","มวยปล้ำ","🤼",false],["Last Survivor","คนสุดท้ายที่รอด","🏆",false]]],
+["⚽ เกมกีฬา",[
+["Mini Football","ฟุตบอล","⚽",false],["Basketball","บาสเกตบอล","🏀",false],["Volleyball","วอลเลย์บอล","🏐",false],["Table Tennis","ปิงปอง","🏓",false],["Tennis Battle","เทนนิส","🎾",false],["Badminton","แบดมินตัน","🏸",false],["Bowling","โบว์ลิ่ง","🎳",false],["Golf Challenge","กอล์ฟ","⛳",false],["Baseball","เบสบอล","⚾",false],["Penalty Shootout","ยิงจุดโทษ","🥅",false]]],
+["🏃 วิ่งและเอาชีวิตรอด",[
+["Obstacle Run","วิ่งฝ่าอุปสรรค","🏃",false],["Lava Escape","หนีลาวา","🌋",false],["Floor Is Lava","พื้นเป็นลาวา","🔥",false],["Survival Island","เอาชีวิตรอดบนเกาะ","🏝️",false],["Zombie Escape","หนีซอมบี้","🧟",false],["Jungle Run","วิ่งในป่า","🌴",false],["Ice Challenge","พื้นน้ำแข็ง","🧊",false],["Tower Climb","ปีนหอคอย","🗼",false],["Sky Jump","กระโดดบนฟ้า","☁️",false],["Falling Blocks","หนีบล็อกถล่ม","🧱",false]]],
+["🚀 เกมยิงและผจญภัย",[
+["Space Shooter","ยิงยานอวกาศ","🚀",false],["Archery Battle","ยิงธนู","🏹",false],["Paintball War","ยิงสี","🎨",false],["Pirate Adventure","โจรสลัด","🏴‍☠️",false],["Dungeon Quest","ผจญภัยดันเจี้ยน","🏰",false],["Treasure Hunt","ล่าสมบัติ","💎",false],["Ghost Hunter","ล่าผี","👻",false],["Alien Attack","เอเลี่ยนบุก","👽",false],["Castle Defense","ป้องกันปราสาท","🏯",false],["Laser Battle","ต่อสู้เลเซอร์","🔫",false]]],
+["🧩 เกมปริศนา",[
+["Tic Tac Toe","เกม XO","❎",false],["Chess","หมากรุก","♟️",false],["Checkers","หมากฮอส","🔴",false],["Sudoku","ซูโดกุ","🔢",false],["Block Puzzle","ต่อบล็อก","🧩",false],["Match 3","จับคู่สามชิ้น","💠",false],["Number Puzzle","เรียงตัวเลข","🔢",false],["Maze Escape","เขาวงกต","🌀",false],["Connect Four","ต่อสี่","🔵",false],["Jigsaw Puzzle","ต่อภาพ","🧩",false]]],
+["🏡 เกมจำลองสถานการณ์",[
+["Farm Life","ทำฟาร์ม","🌾",false],["Fishing Battle","แข่งตกปลา","🎣",false],["Restaurant Tycoon","บริหารร้านอาหาร","🍔",false],["City Builder","สร้างเมือง","🏙️",false],["Pet Simulator","เลี้ยงสัตว์","🐾",false],["Delivery Rush","ส่งของ","🛵",false],["Airport Manager","บริหารสนามบิน","✈️",false],["Supermarket","บริหารร้านค้า","🛒",false],["Camping Life","ตั้งแคมป์","🏕️",false],["Car Mechanic","ช่างซ่อมรถ","🔧",false]]],
+["🕹️ เกมอาร์เคด",[
+["Snake Battle","เกมงู","🐍",false],["Pac Maze","กินจุดในเขาวงกต","👾",false],["Space Invaders","ยิงเอเลี่ยน","👾",false],["Pinball","พินบอล","🎯",false],["Brick Breaker","ทำลายอิฐ","🧱",false],["Flappy Challenge","บินหลบสิ่งกีดขวาง","🐦",false],["Whack a Mole","ตีตัวตุ่น","🔨",false],["Fruit Ninja","ฟันผลไม้","🍉",false],["Bubble Shooter","ยิงลูกบอล","🫧",false],["Stack Tower","เรียงหอคอย","🏗️",false]]]
+];
+
+const games=groups.flatMap((g,gi)=>g[1].map((x,i)=>({
+  name:x[0],desc:x[1],emoji:x[2],playable:x[3],category:g[0],num:gi*10+i+1
+})));
+
+const AVATARS=["🐶","🐱","🦊","🐻","🐼","🐨","🐯","🦁","🐸","🐵","🦄","🐲"];
+const TARGET_TAPS = 40;
+
+// ==================== 2. REAL-TIME TRANSPORT (FIREBASE OR LOCAL FALLBACK) ====================
+let db = null;
+let isFirebaseConnected = false;
+const bc = ('BroadcastChannel' in window) ? new BroadcastChannel('ballgame_local_sync') : null;
+
+function initTransport() {
+  const savedConfig = localStorage.getItem('ballgame_firebase_config');
+  if (savedConfig) {
+    try {
+      const cfg = JSON.parse(savedConfig);
+      if (!firebase.apps.length) firebase.initializeApp(cfg);
+      db = firebase.database();
+      db.ref('.info/connected').on('value', snap => {
+        isFirebaseConnected = !!snap.val();
+        updateConnBadge();
+      });
+    } catch (e) {
+      console.error("Firebase init error:", e);
+    }
+  }
+  updateConnBadge();
+}
+
+function updateConnBadge() {
+  const dot = document.getElementById('statusDot');
+  const txt = document.getElementById('statusText');
+  if (isFirebaseConnected) {
+    dot.classList.add('online');
+    txt.textContent = 'ออนไลน์ข้ามเครื่องพร้อม';
+  } else {
+    dot.classList.remove('online');
+    txt.textContent = 'โหมดในเครื่อง (กดตั้งค่าออนไลน์เพื่อเชื่อมมือถือ)';
+  }
+}
+
+const RoomStore = {
+  listeners: [],
+  setRoom(code, data) {
+    if (db) {
+      db.ref('rooms/' + code).set(data);
+    } else {
+      localStorage.setItem('bg_room_' + code, JSON.stringify(data));
+      if (bc) bc.postMessage({ type: 'ROOM_UPDATE', code, data });
+      this._notify(code, data);
+    }
+  },
+  updatePath(code, path, val) {
+    if (db) {
+      db.ref('rooms/' + code + '/' + path).set(val);
+    } else {
+      const cur = this.getLocal(code) || {};
+      const parts = path.split('/');
+      let ref = cur;
+      for (let i = 0; i < parts.length - 1; i++) {
+        if (!ref[parts[i]]) ref[parts[i]] = {};
+        ref = ref[parts[i]];
+      }
+      ref[parts[parts.length - 1]] = val;
+      localStorage.setItem('bg_room_' + code, JSON.stringify(cur));
+      if (bc) bc.postMessage({ type: 'ROOM_UPDATE', code, data: cur });
+      this._notify(code, cur);
+    }
+  },
+  getLocal(code) {
+    try { return JSON.parse(localStorage.getItem('bg_room_' + code)); } catch { return null; }
+  },
+  subscribe(code, cb) {
+    if (db) {
+      const ref = db.ref('rooms/' + code);
+      ref.on('value', snap => cb(snap.val()));
+      return () => ref.off();
+    } else {
+      const handler = (e) => {
+        if (e.data && e.data.code === code) cb(e.data.data);
+      };
+      if (bc) bc.addEventListener('message', handler);
+      const storageHandler = (e) => {
+        if (e.key === 'bg_room_' + code) cb(JSON.parse(e.newValue));
+      };
+      window.addEventListener('storage', storageHandler);
+      this.listeners.push({ code, cb });
+      cb(this.getLocal(code));
+      return () => {
+        if (bc) bc.removeEventListener('message', handler);
+        window.removeEventListener('storage', storageHandler);
+      };
+    }
+  },
+  _notify(code, data) {
+    this.listeners.filter(l => l.code === code).forEach(l => l.cb(data));
+  }
+};
+
+// ==================== 3. LOBBY UI RENDERING ====================
+let active="ทั้งหมด";
+const filters=document.getElementById("filters");
+function buildFilters(){
+  filters.innerHTML="";
+  ["ทั้งหมด",...groups.map(g=>g[0])].forEach(label=>{
+    let b=document.createElement("button");
+    b.className="filter"+(label===active?" active":"");
+    b.textContent=label;
+    b.onclick=()=>{active=label;buildFilters();render()};
+    filters.appendChild(b);
+  });
+}
+function render(){
+  const q=document.getElementById("search").value.toLowerCase();
+  const list=games.filter(g=>(active==="ทั้งหมด"||g.category===active)&&(g.name+" "+g.desc+" "+g.category).toLowerCase().includes(q));
+  document.getElementById("count").textContent=list.length+" เกม";
+  const grid=document.getElementById("grid");
+  grid.innerHTML="";
+  if(!list.length){grid.innerHTML='<div class="empty">ไม่พบเกมที่ค้นหา</div>';return}
+  list.forEach(g=>{
+    let el=document.createElement("article");
+    el.className="game" + (g.playable ? " playable" : "");
+    el.innerHTML=`${g.playable ? '<span class="badge-live">LIVE เล่นได้จริง</span>' : ''}<div class="emoji">${g.emoji}</div><h3>${g.num}. ${g.name}</h3><small>${g.desc}</small><div class="tag">${g.category}</div>`;
+    el.onclick=()=>openGame(g);
+    grid.appendChild(el);
+  });
+}
+
+function showModal(content){document.getElementById("dialog").innerHTML=content;document.getElementById("modal").classList.add("show")}
+function closeModal(){document.getElementById("modal").classList.remove("show")}
+
+function openGame(g){
+  showModal(`
+    <button class="close" onclick="closeModal()">ปิด ✕</button>
+    <div style="font-size:48px">${g.emoji}</div>
+    <div class="eyebrow">GAME #${String(g.num).padStart(3,"0")} · ${g.category}</div>
+    <h2>${g.name}</h2>
+    <p>${g.desc}</p>
+    <button class="btn primary" style="width:100%;margin-top:16px" onclick="closeModal();startHostSession(${JSON.stringify(g).replace(/"/g,'&quot;')})">📺 เปิดห้องเล่นเกมนี้บนจอใหญ่ (TV Host)</button>
+  `);
+}
+
+// ==================== 4. FIREBASE CONFIG MODAL ====================
+function openFirebaseSetup() {
+  const cur = localStorage.getItem('ballgame_firebase_config') || '';
+  showModal(`
+    <button class="close" onclick="closeModal()">ปิด ✕</button>
+    <div class="eyebrow">REAL-TIME MULTIPLAYER SETUP</div>
+    <h2>เชื่อมต่อ Firebase (เล่นข้ามเครื่องจริง)</h2>
+    <p style="font-size:13px">วางโค้ด <b>firebaseConfig</b> (รูปแบบ JSON) จาก Firebase Realtime Database ของคุณเพื่อให้ทีวีและมือถือคุยกันผ่านอินเทอร์เน็ตได้จริง</p>
+    <textarea class="field" id="fbConfigInput" rows="6" placeholder='{"apiKey": "...", "databaseURL": "https://your-project-default-rtdb.firebaseio.com", "projectId": "..."}'>${cur}</textarea>
+    <div style="display:flex;gap:10px">
+      <button class="btn primary" style="flex:1" onclick="saveFirebaseConfig()">บันทึกและเชื่อมต่อ</button>
+      <button class="btn danger" onclick="clearFirebaseConfig()">ล้างค่า</button>
+    </div>
+    <div class="notice">
+      <b>ยังไม่มีคีย์?</b> หากยังไม่ใส่ค่า ระบบจะทำงานใน <b>โหมดทดสอบในเครื่อง</b> (คุณสามารถเปิดแท็บเบราว์เซอร์ใหม่ 2 แท็บเพื่อจำลองเป็นจอ TV และจอมือถือได้ทันที)
+    </div>
+  `);
+}
+
+function saveFirebaseConfig() {
+  const raw = document.getElementById('fbConfigInput').value.trim();
+  try {
+    const normalized = raw.replace(/(['"])?([a-zA-Z0-9_]+)(['"])?\s*:/g, '"$2": ').replace(/'/g, '"');
+    const parsed = JSON.parse(normalized);
+    if (!parsed.databaseURL) throw new Error("ต้องมี databaseURL");
+    localStorage.setItem('ballgame_firebase_config', JSON.stringify(parsed));
+    location.reload();
+  } catch (e) {
+    alert("รูปแบบ Config ไม่ถูกต้อง กรุณาตรวจสอบว่ามี databaseURL และเป็นรูปแบบ JSON ครับ");
+  }
+}
+
+function clearFirebaseConfig() {
+  localStorage.removeItem('ballgame_firebase_config');
+  location.reload();
+}
+
+// ==================== 5. TV HOST LOGIC ====================
+let currentRoomCode = null;
+let unsubRoom = null;
+let hostGame = null;
+
+function generateRoomCode() {
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  let res = "";
+  for (let i = 0; i < 4; i++) res += chars[Math.floor(Math.random() * chars.length)];
+  return res;
+}
+
+function switchScreen(screenId) {
+  document.getElementById('lobbyView').style.display = screenId === 'lobbyView' ? 'block' : 'none';
+  document.getElementById('footer').style.display = screenId === 'lobbyView' ? 'block' : 'none';
+  document.getElementById('navbar').style.display = screenId === 'controllerView' ? 'none' : 'block';
+  document.getElementById('tvView').classList.toggle('active', screenId === 'tvView');
+  document.getElementById('controllerView').classList.toggle('active', screenId === 'controllerView');
+}
+
+function goHome() {
+  if (unsubRoom) unsubRoom();
+  history.replaceState({}, '', location.pathname);
+  switchScreen('lobbyView');
+}
+
+function startHostSession(gameObj) {
+  hostGame = gameObj || games[0];
+  currentRoomCode = generateRoomCode();
+  switchScreen('tvView');
+
+  document.getElementById('tvRoomCode').textContent = currentRoomCode;
+  document.getElementById('tvGameCategory').textContent = hostGame.category;
+  document.getElementById('tvGameTitle').textContent = `${hostGame.emoji} ${hostGame.name}`;
+
+  const joinUrl = `${location.origin}${location.pathname}?room=${currentRoomCode}`;
+  document.getElementById('joinUrlText').textContent = joinUrl;
+  const qrEl = document.getElementById('qrcode');
+  qrEl.innerHTML = "";
+  new QRCode(qrEl, { text: joinUrl, width: 170, height: 170, colorDark: "#090d1c", colorLight: "#ffffff" });
+
+  const initialData = {
+    code: currentRoomCode,
+    game: { name: hostGame.name, emoji: hostGame.emoji, desc: hostGame.desc },
+    status: 'waiting',
+    countdown: 3,
+    winner: null,
+    players: {}
+  };
+  RoomStore.setRoom(currentRoomCode, initialData);
+
+  if (unsubRoom) unsubRoom();
+  unsubRoom = RoomStore.subscribe(currentRoomCode, renderTvRoom);
+}
+
+function renderTvRoom(room) {
+  if (!room) return;
+  const stage = document.getElementById('tvStageContent');
+  const btn = document.getElementById('btnStartRound');
+  const playersObj = room.players || {};
+  const playerList = Object.entries(playersObj).map(([id, p]) => ({ id, ...p }));
+
+  if (room.status === 'waiting') {
+    btn.style.display = 'inline-block';
+    btn.textContent = `▶ เริ่มเกม (${playerList.length} คน)`;
+    if (playerList.length === 0) {
+      stage.innerHTML = `
+        <div style="text-align:center;padding:60px 20px;color:var(--muted)">
+          <div style="font-size:52px;margin-bottom:10px">📱</div>
+          <h3>กำลังรอผู้เล่นสแกน QR Code...</h3>
+          <p>เมื่อเพื่อนสแกนเข้ามา รายชื่อและตัวละครจะปรากฏตรงนี้ทันที</p>
+        </div>`;
+    } else {
+      stage.innerHTML = `
+        <h3 style="margin:0 0 10px">ผู้เล่นในห้อง (${playerList.length}/8 คน)</h3>
+        <div class="players-grid">
+          ${playerList.map(p => `
+            <div class="player-chip">
+              <div style="font-size:36px">${p.avatar}</div>
+              <div style="font-weight:800;margin-top:6px">${escapeHtml(p.name)}</div>
+              <div style="font-size:11px;color:var(--green)">พร้อมแล้ว</div>
+            </div>
+          `).join('')}
+        </div>`;
+    }
+  } else if (room.status === 'countdown') {
+    btn.style.display = 'none';
+    stage.innerHTML = `
+      <div style="text-align:center;padding:70px 20px">
+        <div class="eyebrow">เตรียมนิ้วให้พร้อม!</div>
+        <div style="font-size:96px;font-weight:1000;color:var(--yellow);line-height:1.1">${room.countdown}</div>
+        <p>กดปุ่มบนมือถือให้รัวที่สุดเพื่อเข้าเส้นชัย!</p>
+      </div>`;
+  } else if (room.status === 'playing' || room.status === 'finished') {
+    btn.style.display = room.status === 'finished' ? 'inline-block' : 'none';
+    btn.textContent = '🔄 เล่นอีกรอบ';
+
+    if (room.status === 'playing') {
+      const winner = playerList.find(p => (p.score || 0) >= TARGET_TAPS);
+      if (winner) {
+        RoomStore.updatePath(currentRoomCode, 'status', 'finished');
+        RoomStore.updatePath(currentRoomCode, 'winner', winner.name);
+        return;
+      }
+    }
+
+    const sorted = [...playerList].sort((a, b) => (b.score || 0) - (a.score || 0));
+    stage.innerHTML = `
+      ${room.status === 'finished' ? `
+        <div style="background:linear-gradient(90deg,#10b98133,#3b82f633);border:1px solid var(--green);border-radius:16px;padding:16px;text-align:center;margin-bottom:18px">
+          <div style="font-size:32px">🏆</div>
+          <h2 style="margin:4px 0;color:var(--green)">ผู้ชนะคือ ${escapeHtml(room.winner || '')}!</h2>
+        </div>` : ''}
+      <div>
+        ${sorted.map(p => {
+          const pct = Math.min(100, Math.round(((p.score || 0) / TARGET_TAPS) * 100));
+          return `
+            <div class="race-lane">
+              <div class="race-header">
+                <span>${p.avatar} ${escapeHtml(p.name)}</span>
+                <span>${p.score || 0} / ${TARGET_TAPS}</span>
+              </div>
+              <div class="race-bar-bg">
+                <div class="race-bar-fill" style="width:${Math.max(8, pct)}%">${hostGame.emoji}</div>
+              </div>
+            </div>`;
+        }).join('')}
+      </div>`;
+  }
+}
+
+function hostStartCountdown() {
+  if (!currentRoomCode) return;
+  const cur = RoomStore.getLocal(currentRoomCode);
+  if (db) {
+    db.ref('rooms/' + currentRoomCode + '/players').once('value', snap => {
+      const players = snap.val() || {};
+      Object.keys(players).forEach(pid => { players[pid].score = 0; });
+      db.ref('rooms/' + currentRoomCode).update({ status: 'countdown', countdown: 3, winner: null, players });
+      runCountdownTimer();
+    });
+  } else {
+    if (cur && cur.players) {
+      Object.keys(cur.players).forEach(pid => { cur.players[pid].score = 0; });
+      cur.status = 'countdown';
+      cur.countdown = 3;
+      cur.winner = null;
+      RoomStore.setRoom(currentRoomCode, cur);
+    }
+    runCountdownTimer();
+  }
+}
+
+function runCountdownTimer() {
+  let c = 3;
+  const timer = setInterval(() => {
+    c--;
+    if (c > 0) {
+      RoomStore.updatePath(currentRoomCode, 'countdown', c);
+    } else {
+      clearInterval(timer);
+      RoomStore.updatePath(currentRoomCode, 'status', 'playing');
+    }
+  }, 1000);
+}
+
+// ==================== 6. MOBILE CONTROLLER LOGIC ====================
+let myPlayerId = null;
+let myRoomCode = null;
+let myScore = 0;
+let canTap = false;
+
+function openJoin(prefillCode = '') {
+  const randomName = "ผู้เล่น " + Math.floor(10 + Math.random() * 89);
+  showModal(`
+    <button class="close" onclick="closeModal()">ปิด ✕</button>
+    <div class="eyebrow">JOIN A PARTY</div>
+    <h2>เข้าร่วมห้องเล่นเกม</h2>
+    <label style="font-size:12px;color:var(--muted)">รหัสห้อง 4 ตัวอักษร (ดูบนจอ TV)</label>
+    <input class="field" id="roomcode" placeholder="เช่น A7K9" maxlength="6" value="${prefillCode}" style="text-transform:uppercase;font-size:20px;font-weight:900;letter-spacing:4px">
+    <label style="font-size:12px;color:var(--muted)">ชื่อเล่นของคุณ</label>
+    <input class="field" id="playername" placeholder="ใส่ชื่อเล่น" maxlength="14" value="${randomName}">
+    <button class="btn primary" style="width:100%" onclick="joinRoom()">เข้าสู่จอยบังคับ 🎮</button>
+  `);
+}
+
+function joinRoom() {
+  const code = document.getElementById('roomcode').value.trim().toUpperCase();
+  const name = document.getElementById('playername').value.trim() || "ผู้เล่น";
+  if (!code) { alert("กรุณากรอกรหัสห้อง"); return; }
+
+  closeModal();
+  myRoomCode = code;
+  myPlayerId = 'p_' + Math.random().toString(36).slice(2, 9);
+  const avatar = AVATARS[Math.floor(Math.random() * AVATARS.length)];
+
+  switchScreen('controllerView');
+  document.getElementById('ctrlRoomLabel').textContent = code;
+  document.getElementById('ctrlPlayerLabel').textContent = `${avatar} ${name}`;
+
+  RoomStore.updatePath(code, `players/${myPlayerId}`, { name, avatar, score: 0 });
+
+  if (unsubRoom) unsubRoom();
+  unsubRoom = RoomStore.subscribe(code, renderControllerState);
+}
+
+function renderControllerState(room) {
+  const pad = document.getElementById('tapPad');
+  const banner = document.getElementById('ctrlStatusBanner');
+  const gName = document.getElementById('ctrlGameName');
+  const emoji = document.getElementById('tapEmoji');
+  const text = document.getElementById('tapText');
+  const scoreEl = document.getElementById('tapScore');
+
+  if (!room) {
+    banner.textContent = "ไม่พบห้องนี้ (ตรวจสอบรหัสห้องหรือการเชื่อมต่อ)";
+    pad.classList.add('disabled');
+    canTap = false;
+    return;
+  }
+
+  gName.textContent = room.game ? room.game.name : "BALLGAME";
+  const me = room.players && room.players[myPlayerId];
+  myScore = me ? (me.score || 0) : 0;
+  scoreEl.textContent = `คะแนน: ${myScore} / ${TARGET_TAPS}`;
+
+  if (room.status === 'waiting') {
+    canTap = false;
+    pad.classList.add('disabled');
+    banner.textContent = "เชื่อมต่อสำเร็จ! รอหน้าจอหลักกดเริ่มเกม";
+    emoji.textContent = "⏳";
+    text.textContent = "รอเริ่มเกม";
+  } else if (room.status === 'countdown') {
+    canTap = false;
+    pad.classList.add('disabled');
+    banner.textContent = `กำลังเริ่มใน ${room.countdown}...`;
+    emoji.textContent = room.countdown;
+    text.textContent = "เตรียมตัว!";
+  } else if (room.status === 'playing') {
+    canTap = true;
+    pad.classList.remove('disabled');
+    banner.textContent = "เกมเริ่มแล้ว! กดปุ่มด้านล่างรัวๆ!";
+    emoji.textContent = room.game ? room.game.emoji : "👆";
+    text.textContent = "กดรัวๆ!";
+  } else if (room.status === 'finished') {
+    canTap = false;
+    pad.classList.add('disabled');
+    banner.textContent = `จบเกม! ผู้ชนะคือ ${room.winner}`;
+    emoji.textContent = "🏆";
+    text.textContent = "จบการแข่งขัน";
+  }
+}
+
+function handleTap(e) {
+  if (!canTap || !myRoomCode || !myPlayerId) return;
+  if (navigator.vibrate) navigator.vibrate(15);
+  myScore++;
+  document.getElementById('tapScore').textContent = `คะแนน: ${myScore} / ${TARGET_TAPS}`;
+  RoomStore.updatePath(myRoomCode, `players/${myPlayerId}/score`, myScore);
+}
+
+function leaveRoom() {
+  if (unsubRoom) unsubRoom();
+  myRoomCode = null;
+  myPlayerId = null;
+  goHome();
+}
+
+function escapeHtml(str) {
+  return String(str).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+}
+
+// ==================== 7. BOOTSTRAP ====================
+initTransport();
+buildFilters();
+render();
+
+const urlParams = new URLSearchParams(location.search);
+const roomFromUrl = urlParams.get('room');
+if (roomFromUrl) {
+  openJoin(roomFromUrl.toUpperCase());
+}
+</script>
+</body>
+</html>
